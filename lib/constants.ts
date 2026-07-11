@@ -1,0 +1,30 @@
+export const universities = [
+  "Delhi Technological University",
+  "IIT Bombay",
+  "IIT Delhi",
+  "BITS Pilani",
+  "NIT Trichy",
+  "VIT Vellore",
+  "Manipal Institute of Technology",
+  "Christ University",
+  "SRM Institute of Science and Technology",
+  "Anna University",
+];
+
+export const interestOptions = [
+  "Hackathons",
+  "UI Design",
+  "Robotics",
+  "Music",
+  "Startups",
+  "Photography",
+  "Public Speaking",
+  "Machine Learning",
+  "Content Creation",
+  "Gaming",
+  "Sports",
+  "Volunteering",
+  "Finance",
+  "Film Making",
+  "Open Source",
+];

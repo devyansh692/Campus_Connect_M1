@@ -1,0 +1,131 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #F8FAFC;
+  --card: #FFFFFF;
+  --ink: #0F172A;
+  --ink-soft: #64748B;
+  --border: rgba(15, 23, 42, 0.08);
+  --nav-blur-bg: rgba(248, 250, 252, 0.72);
+}
+
+.dark {
+  --bg: #0F172A;
+  --card: #1E293B;
+  --ink: #F1F5F9;
+  --ink-soft: #94A3B8;
+  --border: rgba(255, 255, 255, 0.08);
+  --nav-blur-bg: rgba(15, 23, 42, 0.72);
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55);
+  background-clip: content-box;
+}
+
+/* ---- Reusable design primitives ---- */
+
+.surface-card {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+}
+
+.glass {
+  background: var(--nav-blur-bg);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+}
+
+.text-ink {
+  color: var(--ink);
+}
+.text-ink-soft {
+  color: var(--ink-soft);
+}
+
+/* Aurora mesh signature background used on auth + hero moments */
+.aurora {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 50% at 15% 10%, rgba(37, 99, 235, 0.22), transparent 60%),
+    radial-gradient(50% 40% at 90% 20%, rgba(6, 182, 212, 0.20), transparent 60%),
+    radial-gradient(55% 55% at 50% 100%, rgba(59, 130, 246, 0.16), transparent 60%);
+}
+.dark .aurora {
+  background:
+    radial-gradient(60% 50% at 15% 10%, rgba(37, 99, 235, 0.30), transparent 60%),
+    radial-gradient(50% 40% at 90% 20%, rgba(6, 182, 212, 0.24), transparent 60%),
+    radial-gradient(55% 55% at 50% 100%, rgba(59, 130, 246, 0.20), transparent 60%);
+}
+
+/* Course-code style tag: the signature "campus stamp" motif */
+.stamp {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.shimmer-bg {
+  background: linear-gradient(90deg, rgba(148,163,184,0.12) 25%, rgba(148,163,184,0.24) 37%, rgba(148,163,184,0.12) 63%);
+  background-size: 800px 100%;
+}
+
+.focus-ring {
+  outline: none;
+}
+.focus-ring:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
