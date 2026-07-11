@@ -22,7 +22,10 @@ type CommentWithRelations = Comment & {
   replies?: CommentWithRelations[];
 };
 
-export function toComment(c: CommentWithRelations, viewerId?: string) {
+export function toComment(
+  c: CommentWithRelations,
+  viewerId?: string
+): any {
   const likes = c.reactions.filter((r) => r.type === "like").length;
   const dislikes = c.reactions.filter((r) => r.type === "dislike").length;
   return {
