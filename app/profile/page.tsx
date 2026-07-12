@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { useSession } from "next-auth/react";
 import { Camera, MapPin, Pencil, GraduationCap } from "lucide-react";
 import { Student, Post, Group } from "@/lib/types";
@@ -14,7 +13,7 @@ import StudentCard from "@/components/StudentCard";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 
-const tabs = ["Posts", "Skills", "Groups", "Connections", "About"] as const;
+const tabs = ["Posts", "Skills", "Groups", "Connections"] as const;
 type Tab = (typeof tabs)[number];
 
 type ProfileData = Student & { stats: { posts: number; groups: number; connections: number } };
@@ -64,21 +63,9 @@ export default function ProfilePage() {
 
   return (
     <div className="pb-20">
-      {/* Cover */}
-      <div className="relative h-44 w-full sm:h-60">
-        <Image
-          src="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?q=80&w=1600&auto=format&fit=crop"
-          alt=""
-          fill
-          className="object-cover"
-          priority
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
-      </div>
-
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-4xl px-4 pt-8 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="-mt-14 flex flex-col items-center sm:-mt-16 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col items-center sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col items-center sm:flex-row sm:items-end sm:gap-4">
             <Avatar
               src={profile.avatar}
@@ -97,9 +84,8 @@ export default function ProfilePage() {
           </Button>
         </div>
 
-        {/* Info */}
+        {/* Course / University */}
         <div className="mt-5 flex flex-col items-center gap-1.5 text-center sm:items-start sm:text-left">
-          <p className="max-w-xl text-sm text-ink-soft">{profile.bio}</p>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-ink-soft sm:justify-start">
             <span className="flex items-center gap-1">
               <GraduationCap size={13} /> {profile.course} · {profile.year}
@@ -108,6 +94,13 @@ export default function ProfilePage() {
               <MapPin size={13} /> {profile.university}
             </span>
           </div>
+        </div>
+
+        {/* Bio */}
+        <div className="mt-4 text-center sm:text-left">
+          <p className="max-w-xl mx-auto sm:mx-0 text-sm text-ink-soft">
+            {profile.bio || "No bio yet."}
+          </p>
         </div>
 
         {/* Skills */}
@@ -119,17 +112,22 @@ export default function ProfilePage() {
           ))}
         </div>
 
-        {/* Stats */}
+        {/* Stats (clickable) */}
         <div className="mt-6 grid grid-cols-3 gap-3 rounded-xl2 border border-[color:var(--border)] p-4 sm:max-w-sm">
           {[
-            { label: "Posts", value: profile.stats.posts },
-            { label: "Connections", value: profile.stats.connections },
-            { label: "Groups", value: profile.stats.groups },
+            { label: "Posts", value: profile.stats.posts, target: "Posts" as Tab },
+            { label: "Connections", value: profile.stats.connections, target: "Connections" as Tab },
+            { label: "Groups", value: profile.stats.groups, target: "Groups" as Tab },
           ].map((s) => (
-            <div key={s.label} className="text-center">
+            <button
+              key={s.label}
+              type="button"
+              onClick={() => setTab(s.target)}
+              className="text-center rounded-lg py-1 transition hover:bg-black/5 dark:hover:bg-white/10 focus-ring"
+            >
               <p className="text-lg font-semibold text-ink">{s.value}</p>
               <p className="text-xs text-ink-soft">{s.label}</p>
-            </div>
+            </button>
           ))}
         </div>
 
@@ -205,25 +203,6 @@ export default function ProfilePage() {
                   No connections yet.
                 </p>
               )}
-            </div>
-          )}
-
-          {tab === "About" && (
-            <div className="max-w-xl space-y-4 text-sm">
-              <div>
-                <p className="text-xs font-medium text-ink-soft">Bio</p>
-                <p className="mt-1 text-ink">{profile.bio || "No bio yet."}</p>
-              </div>
-              <div>
-                <p className="text-xs font-medium text-ink-soft">Interests</p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {profile.interests?.map((i) => (
-                    <span key={i} className="rounded-full bg-black/5 px-2.5 py-1 text-xs text-ink-soft dark:bg-white/10">
-                      {i}
-                    </span>
-                  ))}
-                </div>
-              </div>
             </div>
           )}
         </div>

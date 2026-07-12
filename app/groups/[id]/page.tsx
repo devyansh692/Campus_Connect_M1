@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { notFound, useParams } from "next/navigation";
-import { Users, Pin, Calendar, UserPlus, Check, Share2, Plus } from "lucide-react";
+import { Users, Pin, UserPlus, Check, Share2, Plus } from "lucide-react";
 import { Group, Post, Student } from "@/lib/types";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
@@ -12,7 +11,7 @@ import CreatePostModal from "@/components/CreatePostModal";
 import { cn, formatCount } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 
-const tabs = ["Posts", "Members", "Discussions", "Events"] as const;
+const tabs = ["Posts", "Members", "Discussions"] as const;
 type Tab = (typeof tabs)[number];
 
 export default function GroupDetailPage() {
@@ -72,25 +71,19 @@ export default function GroupDetailPage() {
 
   return (
     <div className="pb-20">
-      <div className="relative h-48 w-full sm:h-64">
-        <Image src={group.cover} alt={group.name} fill className="object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-5xl items-end justify-between px-4 pb-5 sm:px-6 lg:px-8">
-          <div>
-            <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-ink">
-              {group.category}
-            </span>
-            <h1 className="mt-2 text-2xl font-semibold text-white drop-shadow-sm">
-              {group.name}
-            </h1>
-            <p className="mt-1 flex items-center gap-1 text-sm text-white/90">
-              <Users size={13} /> {formatCount(group.members)} members
-            </p>
-          </div>
+      <div className="mx-auto max-w-5xl px-4 pt-8 sm:px-6 lg:px-8">
+        <div>
+          <span className="rounded-full bg-black/5 px-2.5 py-1 text-[11px] font-semibold text-ink dark:bg-white/10">
+            {group.category}
+          </span>
+          <h1 className="mt-2 text-2xl font-semibold text-ink">
+            {group.name}
+          </h1>
+          <p className="mt-1 flex items-center gap-1 text-sm text-ink-soft">
+            <Users size={13} /> {formatCount(group.members)} members
+          </p>
         </div>
-      </div>
 
-      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-2xl text-sm text-ink-soft">{group.description}</p>
           <div className="flex gap-2">
@@ -177,16 +170,6 @@ export default function GroupDetailPage() {
             <div className="flex flex-col items-center py-16 text-center">
               <p className="text-sm font-medium text-ink">No discussions yet</p>
               <p className="mt-1 text-sm text-ink-soft">Start a thread to get the conversation going.</p>
-            </div>
-          )}
-
-          {tab === "Events" && (
-            <div className="flex flex-col items-center py-16 text-center">
-              <Calendar size={22} className="mb-2 text-ink-soft" />
-              <p className="text-sm font-medium text-ink">No upcoming events</p>
-              <p className="mt-1 text-sm text-ink-soft">
-                Events organized by this group will show up here.
-              </p>
             </div>
           )}
         </div>
