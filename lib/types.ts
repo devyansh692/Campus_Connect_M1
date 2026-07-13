@@ -10,7 +10,9 @@ export interface Student {
   mutualConnections: number;
   bio?: string;
   interests?: string[];
-  connected?: boolean;
+  // "none": no relationship yet · "pending": a request exists in either
+  // direction and hasn't been accepted · "connected": accepted.
+  connectionStatus?: "none" | "pending" | "connected";
 }
 
 export interface Comment {
@@ -64,3 +66,27 @@ export interface Notification {
 export interface ConnectionRequest extends Student {
   connectionId: string;
 }
+
+export type ConversationSummary = {
+  id: string;
+  isGroup: boolean;
+  title: string;
+  avatar: string | null;
+  otherUserId?: string; // for 1:1 chats, used to track online status
+  lastMessagePreview: string | null;
+  lastMessageAt: string | null;
+  unreadCount: number;
+};
+
+export type ChatMessage = {
+  id: string;
+  clientId?: string; // present on optimistic messages, used to reconcile with the server echo
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar: string | null;
+  content: string;
+  createdAt: string;
+  pending?: boolean; // true until the server acknowledges it
+  failed?: boolean; // true if the server rejected/failed to send it
+};

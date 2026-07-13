@@ -27,5 +27,32 @@ export async function GET(req: NextRequest) {
     take: 100,
   });
 
-  return NextResponse.json(users.map((u) => toStudent(u)));
+  // Build a map of otherUserId -> "pending" | "connected" for every
+  // connection row involving the viewer, in either direction.
+  const statusByOtherUserId = new Map<string, "pending" | "connected">();
+
+  if (viewer) {
+    const connections = await prisma.connection.findMany({
+      where: { OR: [{ requesterId: viewer.id }, { recipientId: viewer.id }] },
+      select: { requesterId: true, recipientId: true, status: true },
+    });
+
+    for (const c of connections) {
+      const otherId = c.requesterId === viewer.id ? c.recipientId : c.requesterId;
+      // If somehow both a pending and an accepted row exist for the same
+      // pair, prefer "connected" — it's the more final/accurate state.
+      if (c.status === "accepted") {
+        statusByOtherUserId.set(otherId, "connected");
+      } else if (c.status === "pending" && statusByOtherUserId.get(otherId) !== "connected") {
+        statusByOtherUserId.set(otherId, "pending");
+      }
+    }
+  }
+
+  return NextResponse.json(
+    users.map((u) => ({
+      ...toStudent(u),
+      connectionStatus: statusByOtherUserId.get(u.id) ?? "none",
+    }))
+  );
 }

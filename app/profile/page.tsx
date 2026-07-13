@@ -1,8 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "next-auth/react";
-import { Camera, MapPin, Pencil, GraduationCap } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { signOut, useSession } from "next-auth/react";
+import {
+  Camera,
+  MapPin,
+  Pencil,
+  GraduationCap,
+  Settings,
+  LogOut,
+  Trash2,
+  X,
+  AlertTriangle,
+} from "lucide-react";
 import { Student, Post, Group } from "@/lib/types";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
@@ -22,6 +33,7 @@ export default function ProfilePage() {
   const { data: session } = useSession();
   const [tab, setTab] = useState<Tab>("Posts");
   const [editOpen, setEditOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [myPosts, setMyPosts] = useState<Post[]>([]);
   const [myGroups, setMyGroups] = useState<Group[]>([]);
@@ -79,9 +91,19 @@ export default function ProfilePage() {
               <p className="text-sm text-ink-soft">@{profile.username}</p>
             </div>
           </div>
-          <Button className="mt-4 sm:mt-0" variant="outline" onClick={() => setEditOpen(true)}>
-            <Pencil size={14} /> Edit Profile
-          </Button>
+          <div className="mt-4 flex items-center gap-2 sm:mt-0">
+            <Button variant="outline" onClick={() => setEditOpen(true)}>
+              <Pencil size={14} /> Edit Profile
+            </Button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Settings"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--border)] text-ink-soft transition hover:bg-black/5 hover:text-ink focus-ring dark:hover:bg-white/10"
+            >
+              <Settings size={16} />
+            </button>
+          </div>
         </div>
 
         {/* Course / University */}
@@ -196,7 +218,7 @@ export default function ProfilePage() {
           {tab === "Connections" && (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {myConnections.map((s) => (
-                <StudentCard key={s.id} student={s} />
+                <StudentCard key={s.id} student={{ ...s, connectionStatus: "connected" }} />
               ))}
               {myConnections.length === 0 && (
                 <p className="col-span-full py-10 text-center text-sm text-ink-soft">
@@ -218,7 +240,125 @@ export default function ProfilePage() {
           loadAll();
         }}
       />
+
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
+  );
+}
+
+function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const { showToast } = useToast();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const close = () => {
+    if (signingOut || deleting) return; // don't let them dismiss mid-action
+    setConfirmingDelete(false);
+    setConfirmText("");
+    onClose();
+  };
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut({ callbackUrl: "/" });
+    } catch {
+      showToast("Couldn't sign out, try again", "info");
+      setSigningOut(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/profile", { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      // Account + data removed server-side — end the session and bounce home.
+      await signOut({ callbackUrl: "/" });
+    } catch {
+      showToast("Couldn't delete your account, try again", "info");
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={close} title="Settings" maxWidth="max-w-sm">
+      <div className="p-5">
+        {!confirmingDelete ? (
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-medium text-ink transition hover:bg-black/[0.04] disabled:opacity-60 dark:hover:bg-white/[0.06]"
+            >
+              <LogOut size={16} className="text-ink-soft" />
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-sm font-medium text-red-500 transition hover:bg-red-500/5"
+            >
+              <Trash2 size={16} />
+              Delete account
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 dark:border-red-500/20 dark:bg-red-500/10">
+              <AlertTriangle size={18} className="mt-0.5 shrink-0 text-red-500" />
+              <div>
+                <p className="text-sm font-semibold text-red-600 dark:text-red-400">
+                  This can&apos;t be undone
+                </p>
+                <p className="mt-0.5 text-xs text-red-500/90 dark:text-red-400/80">
+                  Your profile, posts, groups, and connections on Campus Connect will be
+                  permanently deleted.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-ink-soft">
+                Type <span className="font-semibold text-ink">DELETE</span> to confirm
+              </label>
+              <input
+                value={confirmText}
+                onChange={(e) => setConfirmText(e.target.value)}
+                placeholder="DELETE"
+                autoFocus
+                className="h-10 w-full rounded-xl border border-[color:var(--border)] bg-transparent px-3.5 text-sm text-ink focus-ring focus:border-red-400"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setConfirmingDelete(false);
+                  setConfirmText("");
+                }}
+                disabled={deleting}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleDelete}
+                disabled={confirmText !== "DELETE" || deleting}
+                className="!bg-red-500 hover:!bg-red-600"
+              >
+                <Trash2 size={14} /> {deleting ? "Deleting…" : "Delete my account"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 

@@ -30,10 +30,34 @@ export async function GET() {
 export async function DELETE() {
   try {
     const user = await requireCurrentUser();
-    await prisma.user.delete({ where: { id: user.id } });
+
+    // Explicitly clean up everything that references this user before
+    // deleting the row itself. Wrapped in a transaction so it's all-or-
+    // nothing — if any step fails, nothing is deleted.
+    //
+    // If your schema already has `onDelete: Cascade` on every relevant
+    // relation (Post.author, GroupMember.user, Connection.requester/
+    // recipient, plus anything else pointing at User — comments, likes,
+    // notifications, sessions, accounts, etc.), Prisma/Postgres will
+    // handle this for you and these deleteMany calls become no-ops.
+    // Keeping them here makes deletion work either way and protects
+    // against a future relation being added without cascade configured.
+    await prisma.$transaction([
+      prisma.post.deleteMany({ where: { authorId: user.id } }),
+      prisma.groupMember.deleteMany({ where: { userId: user.id } }),
+      prisma.connection.deleteMany({
+        where: { OR: [{ requesterId: user.id }, { recipientId: user.id }] },
+      }),
+      prisma.user.delete({ where: { id: user.id } }),
+    ]);
+
     return NextResponse.json({ ok: true });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message ?? "Failed to delete account" }, { status: e.status ?? 500 });
+    console.error("account deletion failed", e);
+    return NextResponse.json(
+      { error: e.message ?? "Failed to delete account" },
+      { status: e.status ?? 500 }
+    );
   }
 }
 

@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import { Check, Search, Sparkles, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Chip from "@/components/ui/Chip";
-import { universities, interestOptions } from "@/lib/constants";
+import { interestOptions } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 
@@ -20,14 +20,53 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(1);
   const [finishing, setFinishing] = useState(false);
 
+  // --- Step 1: University ---
   const [uniQuery, setUniQuery] = useState("");
   const [university, setUniversity] = useState("");
+  const [uniResults, setUniResults] = useState<string[]>([]);
+  const [uniLoading, setUniLoading] = useState(false);
+  const [uniError, setUniError] = useState(false);
+  const [manualEntry, setManualEntry] = useState(false);
+
+  // Debounced search against our own proxy route (/api/universities),
+  // which in turn calls the Hipolabs API server-side.
+  useEffect(() => {
+    if (manualEntry) return; // don't search while the person is typing a manual entry
+
+    setUniLoading(true);
+    setUniError(false);
+
+    const t = setTimeout(() => {
+      fetch(`/api/universities?q=${encodeURIComponent(uniQuery)}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.error) {
+            setUniError(true);
+            setUniResults([]);
+          } else {
+            setUniResults(d.universities);
+          }
+        })
+        .catch(() => {
+          setUniError(true);
+          setUniResults([]);
+        })
+        .finally(() => setUniLoading(false));
+    }, 350);
+
+    return () => clearTimeout(t);
+  }, [uniQuery, manualEntry]);
+
+  // --- Step 2: Course / Year ---
   const [course, setCourse] = useState("");
   const [year, setYear] = useState("");
+
+  // --- Step 3: Interests ---
   const [interests, setInterests] = useState<string[]>([]);
   const [interestSearch, setInterestSearch] = useState("");
-  const [username, setUsername] = useState("");
 
+  // --- Step 4: Username ---
+  const [username, setUsername] = useState("");
   const [usernameStatus, setUsernameStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
 
   useEffect(() => {
@@ -44,11 +83,6 @@ export default function OnboardingPage() {
     }, 350);
     return () => clearTimeout(t);
   }, [username]);
-
-  const filteredUnis = useMemo(
-    () => universities.filter((u) => u.toLowerCase().includes(uniQuery.toLowerCase())),
-    [uniQuery]
-  );
 
   const filteredInterests = useMemo(
     () => interestOptions.filter((i) => i.toLowerCase().includes(interestSearch.toLowerCase())),
@@ -125,36 +159,95 @@ export default function OnboardingPage() {
               We&apos;ll connect you with your campus community first.
             </p>
 
-            <div className="relative mt-6">
-              <Search size={16} className="absolute left-3.5 top-3.5 text-ink-soft" />
-              <input
-                value={uniQuery}
-                onChange={(e) => setUniQuery(e.target.value)}
-                placeholder="Search your university…"
-                className="h-11 w-full rounded-xl border border-[color:var(--border)] bg-transparent pl-10 pr-4 text-sm text-ink placeholder:text-ink-soft focus-ring focus:border-primary/50"
-              />
-            </div>
-
-            <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
-              {filteredUnis.map((u) => (
-                <button
-                  key={u}
-                  onClick={() => setUniversity(u)}
-                  className={cn(
-                    "flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm transition",
-                    university === u
-                      ? "bg-primary-50 text-primary-700 dark:bg-primary/15 dark:text-primary-100"
-                      : "text-ink hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
+            {!manualEntry ? (
+              <>
+                <div className="relative mt-6">
+                  <Search size={16} className="absolute left-3.5 top-3.5 text-ink-soft" />
+                  <input
+                    value={uniQuery}
+                    onChange={(e) => {
+                      setUniQuery(e.target.value);
+                      setUniversity(""); // clear selection while re-searching
+                    }}
+                    placeholder="Search your university…"
+                    className="h-11 w-full rounded-xl border border-[color:var(--border)] bg-transparent pl-10 pr-4 text-sm text-ink placeholder:text-ink-soft focus-ring focus:border-primary/50"
+                  />
+                  {uniLoading && (
+                    <Loader2
+                      size={16}
+                      className="absolute right-3.5 top-3.5 animate-spin text-ink-soft"
+                    />
                   )}
+                </div>
+
+                <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
+                  {uniError && (
+                    <p className="px-4 py-3 text-sm text-red-500">
+                      Couldn&apos;t reach the university directory. You can still enter yours manually below.
+                    </p>
+                  )}
+
+                  {!uniError &&
+                    uniResults.map((u) => (
+                      <button
+                        key={u}
+                        onClick={() => setUniversity(u)}
+                        className={cn(
+                          "flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm transition",
+                          university === u
+                            ? "bg-primary-50 text-primary-700 dark:bg-primary/15 dark:text-primary-100"
+                            : "text-ink hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
+                        )}
+                      >
+                        {u}
+                        {university === u && <Check size={15} />}
+                      </button>
+                    ))}
+
+                  {!uniLoading && !uniError && uniResults.length === 0 && (
+                    <p className="px-4 py-3 text-sm text-ink-soft">
+                      No matches for &quot;{uniQuery}&quot;.
+                    </p>
+                  )}
+                </div>
+
+                {/* Manual fallback — always available, not just when results are empty */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualEntry(true);
+                    setUniversity(uniQuery); // seed manual field with whatever they'd typed
+                  }}
+                  className="mt-3 text-xs font-medium text-primary hover:underline"
                 >
-                  {u}
-                  {university === u && <Check size={15} />}
+                  Can&apos;t find your university? Enter it manually
                 </button>
-              ))}
-              {filteredUnis.length === 0 && (
-                <p className="px-4 py-3 text-sm text-ink-soft">No matches — try another search.</p>
-              )}
-            </div>
+              </>
+            ) : (
+              <div className="mt-6">
+                <label className="mb-1.5 block text-xs font-medium text-ink-soft">
+                  University name
+                </label>
+                <input
+                  value={university}
+                  onChange={(e) => setUniversity(e.target.value)}
+                  placeholder="Type your university's full name"
+                  autoFocus
+                  className="h-11 w-full rounded-xl border border-[color:var(--border)] bg-transparent px-4 text-sm text-ink placeholder:text-ink-soft focus-ring focus:border-primary/50"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualEntry(false);
+                    setUniversity("");
+                    setUniQuery("");
+                  }}
+                  className="mt-3 text-xs font-medium text-ink-soft hover:underline"
+                >
+                  ← Back to search
+                </button>
+              </div>
+            )}
           </div>
         )}
 

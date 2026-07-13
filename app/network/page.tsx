@@ -38,6 +38,10 @@ function NetworkContent() {
 
   const results = useMemo(() => {
     return students.filter((s) => {
+      // Already-connected students don't need to show up in discovery —
+      // find them via Connections/Messages instead.
+      if (s.connectionStatus === "connected") return false;
+
       const matchesFilter =
         activeFilter === "All" ||
         s.skills.some((sk) => skillGroup[activeFilter]?.includes(sk));

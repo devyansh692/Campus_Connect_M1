@@ -11,6 +11,7 @@ import {
   Bell,
   Search,
   Menu,
+  MessageCircle,
   Sparkles,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
@@ -18,22 +19,25 @@ import Avatar from "./ui/Avatar";
 import ThemeToggle from "./ThemeToggle";
 import MobileDrawer from "./MobileDrawer";
 import { cn } from "@/lib/utils";
+import { useSocket } from "@/lib/socketClient";
 
 const navItems = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/#feed", label: "Feed", icon: Rss },
-  { href: "/groups", label: "Groups", icon: Users2 },
   { href: "/network", label: "Network", icon: Users },
+  { href: "/groups", label: "Groups", icon: Users2 },
+  { href: "/messages", label: "Messages", icon: MessageCircle },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, status } = useSession();
+  const { socket } = useSocket();
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [unread, setUnread] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -50,6 +54,39 @@ export default function Navbar() {
       .catch(() => setUnread(0));
   }, [status, pathname]);
 
+  const fetchUnreadMessages = () => {
+    fetch("/api/conversations/unread-count")
+      .then((r) => (r.ok ? r.json() : { unreadCount: 0 }))
+      .then((d) => setUnreadMessages(d.unreadCount ?? 0))
+      .catch(() => {});
+  };
+
+  // Refresh on mount, on navigation, and whenever a relevant socket event fires
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    fetchUnreadMessages();
+  }, [status, pathname]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    // A new message arrived somewhere — recheck the total.
+    const onMessageNew = () => fetchUnreadMessages();
+    const onConversationBump = () => fetchUnreadMessages();
+    // This device (or another tab) just marked a conversation as read.
+    const onConversationRead = () => fetchUnreadMessages();
+
+    socket.on("message:new", onMessageNew);
+    socket.on("conversation:bump", onConversationBump);
+    socket.on("conversation:read", onConversationRead);
+
+    return () => {
+      socket.off("message:new", onMessageNew);
+      socket.off("conversation:bump", onConversationBump);
+      socket.off("conversation:read", onConversationRead);
+    };
+  }, [socket]);
+
   const isAuthPage = pathname === "/login" || pathname === "/onboarding";
   if (isAuthPage || status !== "authenticated") return null;
 
@@ -57,6 +94,8 @@ export default function Navbar() {
     e.preventDefault();
     if (query.trim()) router.push(`/network?q=${encodeURIComponent(query)}`);
   };
+
+  const badgeFor = (href: string) => (href === "/messages" ? unreadMessages : 0);
 
   return (
     <>
@@ -103,18 +142,26 @@ export default function Navbar() {
               const active =
                 pathname === item.href || (item.href === "/" && pathname === "/");
               const Icon = item.icon;
+              const badge = badgeFor(item.href);
               return (
                 <Link
                   key={item.label}
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-all duration-200",
+                    "relative flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition-all duration-200",
                     active
                       ? "bg-primary-50 text-primary-700 dark:bg-primary/15 dark:text-primary-100"
                       : "text-ink-soft hover:bg-black/[0.04] hover:text-ink dark:hover:bg-white/[0.06]"
                   )}
                 >
-                  <Icon size={16} />
+                  <span className="relative">
+                    <Icon size={16} />
+                    {badge > 0 && (
+                      <span className="absolute -right-1.5 -top-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-[9px] font-semibold text-white">
+                        {badge > 9 ? "9+" : badge}
+                      </span>
+                    )}
+                  </span>
                   {item.label}
                 </Link>
               );
@@ -126,19 +173,25 @@ export default function Navbar() {
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
+              const badge = badgeFor(item.href);
               return (
                 <Link
                   key={item.label}
                   href={item.href}
                   aria-label={item.label}
                   className={cn(
-                    "flex h-9 w-9 items-center justify-center rounded-full transition",
+                    "relative flex h-9 w-9 items-center justify-center rounded-full transition",
                     active
                       ? "bg-primary-50 text-primary-700 dark:bg-primary/15 dark:text-primary-100"
                       : "text-ink-soft hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
                   )}
                 >
                   <Icon size={17} />
+                  {badge > 0 && (
+                    <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-primary text-[9px] font-semibold text-white">
+                      {badge > 9 ? "9+" : badge}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -184,9 +237,12 @@ export default function Navbar() {
           <button
             aria-label="Open menu"
             onClick={() => setDrawerOpen(true)}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-ink-soft hover:bg-black/5 dark:hover:bg-white/10 lg:hidden focus-ring"
+            className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink-soft hover:bg-black/5 dark:hover:bg-white/10 lg:hidden focus-ring"
           >
             <Menu size={20} />
+            {unreadMessages > 0 && (
+              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-primary" />
+            )}
           </button>
         </div>
       </header>
