@@ -298,7 +298,7 @@ function MessagesContent() {
                   )}
                 >
                   <div className="relative shrink-0">
-                    <Avatar src={c.avatar ?? undefined} alt={c.title} size="md" />
+                    <Avatar src={c.avatar ?? ""} alt={c.title} size="md" />
                     {online && (
                       <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[color:var(--card)] bg-success" />
                     )}
@@ -349,7 +349,7 @@ function MessagesContent() {
               >
                 <ArrowLeft size={18} />
               </button>
-              <Avatar src={activeConvo.avatar ?? undefined} alt={activeConvo.title} size="sm" />
+              <Avatar src={activeConvo.avatar ?? ""} alt={activeConvo.title} size="sm" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-ink">{activeConvo.title}</p>
                 <p className="text-xs text-ink-soft">
