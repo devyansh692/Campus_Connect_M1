@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -9,7 +9,9 @@ import {
   MessageCircle,
   Share2,
   UserPlus,
+  UserMinus,
   Check,
+  Clock,
   MoreHorizontal,
 } from "lucide-react";
 import { Post } from "@/lib/types";
@@ -23,10 +25,25 @@ export default function PostCard({ post }: { post: Post }) {
   const { data: session } = useSession();
   const [liked, setLiked] = useState(!!post.liked);
   const [likes, setLikes] = useState(post.likes);
-  const [connected, setConnected] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState(post.author.connectionStatus ?? "none");
+  const [connecting, setConnecting] = useState(false);
   const [showComments, setShowComments] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   const { showToast } = useToast();
   const isOwnPost = session?.user?.id === post.author.id;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, [menuOpen]);
 
   const toggleLike = async () => {
     setLiked((v) => !v);
@@ -43,6 +60,8 @@ export default function PostCard({ post }: { post: Post }) {
   };
 
   const handleConnect = async () => {
+    if (connectionStatus !== "none" || connecting) return;
+    setConnecting(true);
     try {
       const res = await fetch("/api/connections", {
         method: "POST",
@@ -50,10 +69,12 @@ export default function PostCard({ post }: { post: Post }) {
         body: JSON.stringify({ recipientId: post.author.id }),
       });
       if (!res.ok) throw new Error();
-      setConnected(true);
+      setConnectionStatus("pending");
       showToast(`Connection request sent to ${post.author.name.split(" ")[0]}`);
     } catch {
       showToast("Couldn't send that request", "info");
+    } finally {
+      setConnecting(false);
     }
   };
 
@@ -61,11 +82,34 @@ export default function PostCard({ post }: { post: Post }) {
     showToast("Post link copied to clipboard", "info");
   };
 
+  const removeConnection = async () => {
+    if (removing) return;
+    setRemoving(true);
+    try {
+      const res = await fetch("/api/connections", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: post.author.id }),
+      });
+      if (!res.ok) throw new Error();
+      setConnectionStatus("none");
+      setMenuOpen(false);
+      showToast(`Removed ${post.author.name.split(" ")[0]} as a connection`);
+    } catch {
+      showToast("Couldn't remove that connection", "info");
+    } finally {
+      setRemoving(false);
+    }
+  };
+
   return (
     <article className="surface-card animate-fade-in rounded-xl2 p-5 shadow-softer transition-shadow duration-300 hover:shadow-soft sm:p-6">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
-        <Link href="/profile" className="flex items-start gap-3">
+        <Link
+          href={isOwnPost ? "/profile" : `/profile/${post.author.username}`}
+          className="flex items-start gap-3"
+        >
           <Avatar src={post.author.avatar} alt={post.author.name} size="md" />
           <div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -81,12 +125,33 @@ export default function PostCard({ post }: { post: Post }) {
             </div>
           </div>
         </Link>
-        <button
-          aria-label="More options"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-soft hover:bg-black/5 dark:hover:bg-white/10"
-        >
-          <MoreHorizontal size={17} />
-        </button>
+        <div className="relative shrink-0" ref={menuRef}>
+          <button
+            aria-label="More options"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft hover:bg-black/5 dark:hover:bg-white/10"
+          >
+            <MoreHorizontal size={17} />
+          </button>
+
+          {menuOpen && (
+            <div className="absolute right-0 top-9 z-20 w-52 overflow-hidden rounded-xl border border-[color:var(--border)] bg-[color:var(--card)] py-1 shadow-soft animate-fade-in">
+              {!isOwnPost && connectionStatus === "connected" ? (
+                <button
+                  type="button"
+                  onClick={removeConnection}
+                  disabled={removing}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-medium text-red-500 transition hover:bg-red-500/5 disabled:opacity-60"
+                >
+                  <UserMinus size={14} />
+                  {removing ? "Removing…" : "Remove connection"}
+                </button>
+              ) : (
+                <p className="px-3.5 py-2.5 text-sm text-ink-soft">No actions available</p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Looking for badge */}
@@ -177,19 +242,19 @@ export default function PostCard({ post }: { post: Post }) {
           </button>
         </div>
 
-        {!isOwnPost && (
+        {!isOwnPost && connectionStatus !== "connected" && (
           <button
             onClick={handleConnect}
-            disabled={connected}
+            disabled={connectionStatus !== "none" || connecting}
             className={cn(
-              "flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-all duration-200 focus-ring",
-              connected
-                ? "bg-success/10 text-success"
+              "flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold transition-all duration-200 focus-ring disabled:cursor-default",
+              connectionStatus === "pending"
+                ? "bg-black/[0.04] text-ink-soft dark:bg-white/[0.06]"
                 : "bg-primary text-white hover:bg-primary-600 shadow-softer hover:shadow-lift active:scale-[0.97]"
             )}
           >
-            {connected ? <Check size={16} /> : <UserPlus size={16} />}
-            {connected ? "Requested" : "Connect"}
+            {connectionStatus === "pending" ? <Clock size={16} /> : <UserPlus size={16} />}
+            {connectionStatus === "pending" ? "Requested" : "Connect"}
           </button>
         )}
       </div>

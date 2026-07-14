@@ -57,10 +57,10 @@ export default function StudentCard({ student }: { student: Student }) {
 
   return (
     <Card className="flex flex-col items-center p-6 text-center animate-fade-in">
-      <Link href="/profile">
+      <Link href={`/profile/${student.username}`}>
         <Avatar src={student.avatar} alt={student.name} size="xl" ring />
       </Link>
-      <Link href="/profile" className="mt-3">
+      <Link href={`/profile/${student.username}`} className="mt-3">
         <h3 className="text-sm font-semibold text-ink hover:text-primary transition">
           {student.name}
         </h3>

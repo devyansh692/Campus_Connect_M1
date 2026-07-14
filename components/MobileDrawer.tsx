@@ -6,12 +6,9 @@ import { signOut } from "next-auth/react";
 import {
   X,
   Home,
-  Rss,
   Users2,
   Users,
-  Bell,
-  UserCircle,
-  Settings,
+  MessageCircle,
   LogOut,
   Sparkles,
 } from "lucide-react";
@@ -20,12 +17,9 @@ import ThemeToggle from "./ThemeToggle";
 
 const links = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/#feed", label: "Feed", icon: Rss },
-  { href: "/groups", label: "Groups", icon: Users2 },
   { href: "/network", label: "Network", icon: Users },
-  { href: "/notifications", label: "Notifications", icon: Bell },
-  { href: "/profile", label: "Profile", icon: UserCircle },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/groups", label: "Groups", icon: Users2 },
+  { href: "/messages", label: "Messages", icon: MessageCircle },
 ];
 
 export default function MobileDrawer({

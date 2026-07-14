@@ -2,7 +2,31 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireCurrentUser } from "@/lib/session";
 import { toStudent } from "@/lib/serialize";
+// Add this alongside the existing GET/POST exports in
+// app/api/connections/route.ts
 
+export async function DELETE(req: Request) {
+  try {
+    const user = await requireCurrentUser();
+    const { userId } = await req.json();
+    if (!userId) return NextResponse.json({ error: "userId is required" }, { status: 400 });
+
+    // The connection could exist in either direction depending on who sent
+    // the original request, so delete whichever row matches.
+    await prisma.connection.deleteMany({
+      where: {
+        OR: [
+          { requesterId: user.id, recipientId: userId },
+          { requesterId: userId, recipientId: user.id },
+        ],
+      },
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (e: any) {
+    return NextResponse.json({ error: e.message ?? "Failed to remove connection" }, { status: e.status ?? 500 });
+  }
+}
 export async function GET() {
   try {
     const user = await requireCurrentUser();
@@ -33,6 +57,8 @@ export async function POST(req: Request) {
       update: {},
       create: { requesterId: user.id, recipientId },
     });
+  
+  
 
     await prisma.notification.create({
       data: {
