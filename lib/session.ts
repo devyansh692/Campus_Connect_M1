@@ -1,5 +1,5 @@
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { authOptions } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
 /** Returns the full DB user for the currently authenticated session, or null. */
