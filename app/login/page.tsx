@@ -4,15 +4,91 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
-import { Sparkles, Users, MessagesSquare, Rocket } from "lucide-react";
+import {
+  Sparkles,
+  Users,
+  MessagesSquare,
+  Rocket,
+  Heart,
+  X,
+  ArrowUpRight,
+  ZoomIn,
+} from "lucide-react";
 import Button from "@/components/ui/Button";
 import ThemeToggle from "@/components/ThemeToggle";
+
+// Put the pictures in your /public folder and update the file names here.
+// Photo that opens full-screen when Anchal's tile is clicked (different from her tile photo).
+const ANCHAL_OVERLAY_IMAGE = "/anchal-overlay.jpg";
+
+const CREATORS = [
+  {
+    name: "Devyansh",
+    photo: "/devyansh.jpg",
+    linkedin: "https://www.linkedin.com/in/devyansh-mandal-232497348/",
+  },
+  {
+    name: "Pranshu",
+    photo: "/pranshu.jpg",
+    linkedin: "https://www.linkedin.com/in/pranshu-ranjan2026/",
+  },
+  {
+    name: "Anchal",
+    photo: "/anchal.jpg", // tile photo
+    linkedin: null, // no LinkedIn — opens the overlay image instead
+  },
+];
+
+// Portrait tile: photo fills the tile, soft overlay + small action badge.
+// Falls back to a gradient with the first letter if the image is missing.
+function CreatorTile({
+  name,
+  photo,
+  opensImage,
+}: {
+  name: string;
+  photo: string;
+  opensImage: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-primary/20 to-accent/20 shadow-soft ring-1 ring-black/5 transition duration-300 group-hover:-translate-y-1 group-hover:shadow-lift dark:ring-white/10">
+      {failed ? (
+        <span className="flex h-full w-full items-center justify-center text-4xl font-semibold text-primary">
+          {name.charAt(0)}
+        </span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photo}
+          alt={name}
+          className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+          onError={() => setFailed(true)}
+        />
+      )}
+
+      {/* Soft gradient so the photo blends into the card */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent" />
+
+      {/* Small action badge */}
+      <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-white/80 text-primary shadow-softer backdrop-blur-sm transition group-hover:bg-white sm:right-2 sm:top-2 sm:h-7 sm:w-7">
+        {opensImage ? <ZoomIn size={13} /> : <ArrowUpRight size={14} />}
+      </span>
+    </div>
+  );
+}
+
+// Tile + name together form one clickable item.
+const ITEM_CLASS =
+  "group flex min-w-0 flex-col items-center gap-2.5 rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-transparent";
 
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, status } = useSession();
   const [loading, setLoading] = useState(false);
+  const [showAnchal, setShowAnchal] = useState(false);
   const error = searchParams.get("error");
 
   // Already signed in? Skip straight past the login screen.
@@ -22,9 +98,35 @@ function LoginContent() {
     }
   }, [status, session, router]);
 
+  // Close the image overlay with the Escape key.
+  useEffect(() => {
+    if (!showAnchal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowAnchal(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAnchal]);
+
   const handleGoogleSignIn = async () => {
+    if (loading) return;
+
     setLoading(true);
-    await signIn("google", { callbackUrl: "/onboarding" });
+
+    try {
+      const result = await signIn("google", {
+        callbackUrl: "/onboarding",
+        redirect: true,
+      });
+
+      if (result?.error) {
+        console.error("Google login error:", result.error);
+        setLoading(false);
+      }
+    } catch (error) {
+      console.error("Google login exception:", error);
+      setLoading(false);
+    }
   };
 
   return (
@@ -41,7 +143,7 @@ function LoginContent() {
         <ThemeToggle />
       </div>
 
-      <div className="flex flex-1 items-center justify-center px-6 pb-16">
+      <div className="flex flex-1 items-center justify-center px-6 pb-10">
         <div className="grid w-full max-w-4xl items-center gap-10 lg:grid-cols-2">
           {/* Illustration — desktop only */}
           <div className="hidden flex-col gap-4 lg:flex animate-fade-in">
@@ -142,6 +244,75 @@ function LoginContent() {
           </div>
         </div>
       </div>
+
+      {/* Footer — creators card, always one row */}
+      <footer className="px-6 pb-8">
+        <div className="surface-card mx-auto w-full max-w-md rounded-xl3 px-5 pb-5 pt-4 shadow-soft animate-fade-in">
+          <p className="flex items-center justify-center gap-1.5 text-sm text-ink-soft">
+            <span>Meet the Minds Behind Campus Connect</span>
+          </p>
+
+          <div className="mt-4 grid grid-cols-3 gap-3 sm:gap-5">
+            {CREATORS.map((creator) =>
+              creator.linkedin ? (
+                <a
+                  key={creator.name}
+                  href={creator.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={ITEM_CLASS}
+                  aria-label={`${creator.name} on LinkedIn`}
+                >
+                  <CreatorTile name={creator.name} photo={creator.photo} opensImage={false} />
+                  <span className="w-full truncate text-center text-xs font-medium text-ink transition group-hover:text-primary sm:text-sm">
+                    {creator.name}
+                  </span>
+                </a>
+              ) : (
+                <button
+                  key={creator.name}
+                  type="button"
+                  onClick={() => setShowAnchal(true)}
+                  className={ITEM_CLASS}
+                  aria-label={`View ${creator.name}'s photo`}
+                >
+                  <CreatorTile name={creator.name} photo={creator.photo} opensImage />
+                  <span className="w-full truncate text-center text-xs font-medium text-ink transition group-hover:text-primary sm:text-sm">
+                    {creator.name}
+                  </span>
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      </footer>
+
+      {/* Anchal image overlay — black background, shows a different photo */}
+      {showAnchal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black p-4 animate-fade-in"
+          onClick={() => setShowAnchal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Anchal"
+        >
+          <button
+            type="button"
+            onClick={() => setShowAnchal(false)}
+            className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20"
+            aria-label="Close image"
+          >
+            <X size={20} />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={ANCHAL_OVERLAY_IMAGE}
+            alt="Anchal"
+            className="max-h-full max-w-full rounded-lg object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
     </div>
   );
 }
