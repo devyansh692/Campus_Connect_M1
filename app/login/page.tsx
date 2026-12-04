@@ -27,16 +27,6 @@ const CREATORS = [
     photo: "/devyansh.jpg",
     linkedin: "https://www.linkedin.com/in/devyansh-mandal-232497348/",
   },
-  {
-    name: "Pranshu",
-    photo: "/pranshu.jpg",
-    linkedin: "https://www.linkedin.com/in/pranshu-ranjan2026/",
-  },
-  {
-    name: "Anchal",
-    photo: "/anchal.jpg", // tile photo
-    linkedin: null, // no LinkedIn — opens the overlay image instead
-  },
 ];
 
 // Portrait tile: photo fills the tile, soft overlay + small action badge.
@@ -249,7 +239,7 @@ function LoginContent() {
       <footer className="px-6 pb-8">
         <div className="surface-card mx-auto w-full max-w-md rounded-xl3 px-5 pb-5 pt-4 shadow-soft animate-fade-in">
           <p className="flex items-center justify-center gap-1.5 text-sm text-ink-soft">
-            <span>Meet the Minds Behind Campus Connect</span>
+            <span>Meet the Mind Behind Campus Connect</span>
           </p>
 
           <div className="mt-4 grid grid-cols-3 gap-3 sm:gap-5">

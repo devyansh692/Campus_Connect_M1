@@ -11,8 +11,16 @@ import {
   Settings,
   LogOut,
   Trash2,
-  X,
   AlertTriangle,
+  Award,
+  BadgeCheck,
+  Lock,
+  Plus,
+  Sparkles,
+  Users,
+  FileText,
+  Star,
+  type LucideIcon,
 } from "lucide-react";
 import { Student, Post, Group } from "@/lib/types";
 import Avatar from "@/components/ui/Avatar";
@@ -24,20 +32,178 @@ import StudentCard from "@/components/StudentCard";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/Toast";
 
-const tabs = ["Posts", "Skills", "Groups", "Connections"] as const;
+const tabs = ["Posts", "Skills", "Badges", "Certifications", "Groups", "Connections"] as const;
 type Tab = (typeof tabs)[number];
 
 type ProfileData = Student & { stats: { posts: number; groups: number; connections: number } };
+
+/* ------------------------------------------------------------------ */
+/*  Badges + certifications (dummy data, kept in local state)          */
+/* ------------------------------------------------------------------ */
+
+type Certificate = {
+  id: string;
+  title: string;
+  issuer: string;
+  interest: string;
+  date: string;
+};
+
+type Badge = {
+  id: string;
+  name: string;
+  description: string;
+  icon: LucideIcon;
+  earned: boolean;
+  kind: "activity" | "certificate";
+};
+
+// Dummy catalog: certificates suggested based on a student's interests.
+const CERT_CATALOG: Record<string, Omit<Certificate, "date">[]> = {
+  "web development": [
+    { id: "c-web-1", title: "Responsive Web Design", issuer: "freeCodeCamp", interest: "Web Development" },
+    { id: "c-web-2", title: "Meta Front-End Developer", issuer: "Coursera", interest: "Web Development" },
+  ],
+  "machine learning": [
+    { id: "c-ml-1", title: "Machine Learning Specialization", issuer: "DeepLearning.AI", interest: "Machine Learning" },
+  ],
+  ai: [
+    { id: "c-ai-1", title: "AI For Everyone", issuer: "DeepLearning.AI", interest: "AI" },
+  ],
+  "data science": [
+    { id: "c-ds-1", title: "Google Data Analytics", issuer: "Google", interest: "Data Science" },
+    { id: "c-ds-2", title: "Python for Data Science", issuer: "IBM", interest: "Data Science" },
+  ],
+  design: [
+    { id: "c-de-1", title: "Google UX Design", issuer: "Google", interest: "Design" },
+    { id: "c-de-2", title: "Figma for Beginners", issuer: "Figma", interest: "Design" },
+  ],
+  photography: [
+    { id: "c-ph-1", title: "Photography Basics", issuer: "Michigan State University", interest: "Photography" },
+  ],
+  music: [
+    { id: "c-mu-1", title: "Fundamentals of Music Theory", issuer: "University of Edinburgh", interest: "Music" },
+  ],
+  business: [
+    { id: "c-bu-1", title: "Business Foundations", issuer: "Wharton Online", interest: "Business" },
+  ],
+  marketing: [
+    { id: "c-mk-1", title: "Digital Marketing Fundamentals", issuer: "Google Digital Garage", interest: "Marketing" },
+  ],
+};
+
+const GENERIC_CERTS: Omit<Certificate, "date">[] = [
+  { id: "c-gen-1", title: "Effective Communication", issuer: "Coursera", interest: "Soft Skills" },
+  { id: "c-gen-2", title: "Time Management Essentials", issuer: "LinkedIn Learning", interest: "Soft Skills" },
+];
+
+// Start with one earned certificate so the badge count isn't empty.
+const INITIAL_CERTS: Certificate[] = [
+  {
+    id: "c-seed-1",
+    title: "Git & GitHub Essentials",
+    issuer: "Coursera",
+    interest: "Programming",
+    date: "2026-08-14",
+  },
+];
+
+function getSuggestions(interests: string[], earned: Certificate[]) {
+  const earnedIds = new Set(earned.map((c) => c.id));
+  const list: Omit<Certificate, "date">[] = [];
+  for (const interest of interests) {
+    const key = interest.trim().toLowerCase();
+    for (const [catKey, certs] of Object.entries(CERT_CATALOG)) {
+      if (key.includes(catKey) || catKey.includes(key)) list.push(...certs);
+    }
+  }
+  const unique = Array.from(new Map(list.map((c) => [c.id, c])).values());
+  const result = (unique.length ? unique : GENERIC_CERTS).filter((c) => !earnedIds.has(c.id));
+  return result;
+}
+
+function buildBadges(profile: ProfileData, certs: Certificate[]): Badge[] {
+  const activity: Badge[] = [
+    {
+      id: "early-adopter",
+      name: "Early Adopter",
+      description: "Joined Campus Connect",
+      icon: Sparkles,
+      earned: true,
+      kind: "activity",
+    },
+    {
+      id: "profile-pro",
+      name: "Profile Pro",
+      description: "Add a bio and 3+ skills",
+      icon: BadgeCheck,
+      earned: Boolean(profile.bio) && profile.skills.length >= 3,
+      kind: "activity",
+    },
+    {
+      id: "first-post",
+      name: "First Post",
+      description: "Share your first post",
+      icon: FileText,
+      earned: profile.stats.posts >= 1,
+      kind: "activity",
+    },
+    {
+      id: "networker",
+      name: "Networker",
+      description: "Make 5 connections",
+      icon: Users,
+      earned: profile.stats.connections >= 5,
+      kind: "activity",
+    },
+    {
+      id: "team-player",
+      name: "Team Player",
+      description: "Join a group",
+      icon: Star,
+      earned: profile.stats.groups >= 1,
+      kind: "activity",
+    },
+  ];
+
+  // Every certificate adds one badge.
+  const certBadges: Badge[] = certs.map((c) => ({
+    id: `cert-${c.id}`,
+    name: c.title,
+    description: `Certified in ${c.interest}`,
+    icon: Award,
+    earned: true,
+    kind: "certificate",
+  }));
+
+  // Milestone badge for collecting certificates.
+  const milestone: Badge = {
+    id: "certified-pro",
+    name: "Certified Pro",
+    description: "Earn 3 certificates",
+    icon: Award,
+    earned: certs.length >= 3,
+    kind: "certificate",
+  };
+
+  return [...activity, ...certBadges, milestone];
+}
+
+/* ------------------------------------------------------------------ */
+/*  Page                                                               */
+/* ------------------------------------------------------------------ */
 
 export default function ProfilePage() {
   const { data: session } = useSession();
   const [tab, setTab] = useState<Tab>("Posts");
   const [editOpen, setEditOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [myPosts, setMyPosts] = useState<Post[]>([]);
   const [myGroups, setMyGroups] = useState<Group[]>([]);
   const [myConnections, setMyConnections] = useState<Student[]>([]);
+  const [certs, setCerts] = useState<Certificate[]>(INITIAL_CERTS);
   const [loading, setLoading] = useState(true);
   const { showToast } = useToast();
 
@@ -73,6 +239,17 @@ export default function ProfilePage() {
     return <div className="py-24 text-center text-sm text-ink-soft">Loading your profile…</div>;
   }
 
+  const badges = buildBadges(profile, certs);
+  const earnedBadges = badges.filter((b) => b.earned);
+  const lockedBadges = badges.filter((b) => !b.earned);
+  const suggestions = getSuggestions(profile.interests ?? [], certs);
+
+  const addCertificate = (c: Omit<Certificate, "date">) => {
+    const newCert: Certificate = { ...c, date: new Date().toISOString().slice(0, 10) };
+    setCerts((prev) => [newCert, ...prev]);
+    showToast(`Certificate added — new badge earned: ${c.title}`);
+  };
+
   return (
     <div className="pb-20">
       <div className="mx-auto max-w-4xl px-4 pt-8 sm:px-6 lg:px-8">
@@ -89,6 +266,13 @@ export default function ProfilePage() {
             <div className="mt-3 text-center sm:mt-0 sm:pb-1 sm:text-left">
               <h1 className="text-xl font-semibold text-ink">{profile.name}</h1>
               <p className="text-sm text-ink-soft">@{profile.username}</p>
+              <button
+                type="button"
+                onClick={() => setTab("Badges")}
+                className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent transition hover:bg-accent/20 focus-ring"
+              >
+                <Award size={12} /> {earnedBadges.length} badges
+              </button>
             </div>
           </div>
           <div className="mt-4 flex items-center gap-2 sm:mt-0">
@@ -135,11 +319,12 @@ export default function ProfilePage() {
         </div>
 
         {/* Stats (clickable) */}
-        <div className="mt-6 grid grid-cols-3 gap-3 rounded-xl2 border border-[color:var(--border)] p-4 sm:max-w-sm">
+        <div className="mt-6 grid grid-cols-4 gap-3 rounded-xl2 border border-[color:var(--border)] p-4 sm:max-w-lg">
           {[
             { label: "Posts", value: profile.stats.posts, target: "Posts" as Tab },
             { label: "Connections", value: profile.stats.connections, target: "Connections" as Tab },
             { label: "Groups", value: profile.stats.groups, target: "Groups" as Tab },
+            { label: "Badges", value: earnedBadges.length, target: "Badges" as Tab },
           ].map((s) => (
             <button
               key={s.label}
@@ -202,6 +387,110 @@ export default function ProfilePage() {
             </div>
           )}
 
+          {tab === "Badges" && (
+            <div className="space-y-8">
+              <div>
+                <h2 className="mb-3 text-sm font-semibold text-ink">
+                  Earned · {earnedBadges.length}
+                </h2>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {earnedBadges.map((b) => (
+                    <BadgeTile key={b.id} badge={b} />
+                  ))}
+                </div>
+              </div>
+
+              {lockedBadges.length > 0 && (
+                <div>
+                  <h2 className="mb-3 text-sm font-semibold text-ink">
+                    Locked · {lockedBadges.length}
+                  </h2>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {lockedBadges.map((b) => (
+                      <BadgeTile key={b.id} badge={b} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <p className="text-xs text-ink-soft">
+                Each certificate you add under Certifications earns you a new badge.
+              </p>
+            </div>
+          )}
+
+          {tab === "Certifications" && (
+            <div className="space-y-8">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-ink">
+                  Your certificates · {certs.length}
+                </h2>
+                <Button variant="outline" onClick={() => setCertOpen(true)}>
+                  <Plus size={14} /> Add certificate
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {certs.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-start gap-3 rounded-xl border border-[color:var(--border)] p-4"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
+                      <Award size={18} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink">{c.title}</p>
+                      <p className="text-xs text-ink-soft">
+                        {c.issuer} · {c.interest}
+                      </p>
+                      <p className="mt-1 text-xs text-ink-soft">
+                        Earned {new Date(c.date).toLocaleDateString(undefined, { month: "short", year: "numeric" })}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+                {certs.length === 0 && (
+                  <p className="col-span-full py-6 text-center text-sm text-ink-soft">
+                    No certificates yet. Add one to earn your first certificate badge.
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <h2 className="mb-1 text-sm font-semibold text-ink">Suggested for your interests</h2>
+                <p className="mb-3 text-xs text-ink-soft">
+                  {(profile.interests ?? []).length > 0
+                    ? "Based on: " + (profile.interests ?? []).join(", ")
+                    : "Add interests in Edit Profile to get better suggestions."}
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {suggestions.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-[color:var(--border)] p-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink">{c.title}</p>
+                        <p className="text-xs text-ink-soft">
+                          {c.issuer} · {c.interest}
+                        </p>
+                      </div>
+                      <Button variant="outline" onClick={() => addCertificate(c)}>
+                        I completed this
+                      </Button>
+                    </div>
+                  ))}
+                  {suggestions.length === 0 && (
+                    <p className="col-span-full text-sm text-ink-soft">
+                      You&apos;ve completed every suggestion. Add your own certificate above.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {tab === "Groups" && (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {myGroups.map((g) => (
@@ -241,10 +530,140 @@ export default function ProfilePage() {
         }}
       />
 
+      <AddCertificateModal
+        open={certOpen}
+        onClose={() => setCertOpen(false)}
+        interests={profile.interests ?? []}
+        onAdd={(c) => {
+          addCertificate(c);
+          setCertOpen(false);
+        }}
+      />
+
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/*  Badge tile                                                         */
+/* ------------------------------------------------------------------ */
+
+function BadgeTile({ badge }: { badge: Badge }) {
+  const Icon = badge.earned ? badge.icon : Lock;
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-3 rounded-xl border border-[color:var(--border)] p-3.5",
+        !badge.earned && "opacity-60"
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
+          badge.earned ? "bg-accent/10 text-accent" : "bg-black/5 text-ink-soft dark:bg-white/10"
+        )}
+      >
+        <Icon size={18} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-ink">{badge.name}</p>
+        <p className="text-xs text-ink-soft">{badge.description}</p>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Add certificate modal                                              */
+/* ------------------------------------------------------------------ */
+
+function AddCertificateModal({
+  open,
+  onClose,
+  interests,
+  onAdd,
+}: {
+  open: boolean;
+  onClose: () => void;
+  interests: string[];
+  onAdd: (c: Omit<Certificate, "date">) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [issuer, setIssuer] = useState("");
+  const [interest, setInterest] = useState(interests[0] ?? "");
+
+  const canSave = title.trim() && issuer.trim() && interest.trim();
+
+  const submit = () => {
+    if (!canSave) return;
+    onAdd({
+      id: `c-custom-${Date.now()}`,
+      title: title.trim(),
+      issuer: issuer.trim(),
+      interest: interest.trim(),
+    });
+    setTitle("");
+    setIssuer("");
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Add certificate" maxWidth="max-w-md">
+      <div className="space-y-4 p-5">
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-ink-soft">Certificate name</label>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Google UX Design"
+            className="h-10 w-full rounded-xl border border-[color:var(--border)] bg-transparent px-3.5 text-sm text-ink focus-ring focus:border-primary/50"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-ink-soft">Issued by</label>
+          <input
+            value={issuer}
+            onChange={(e) => setIssuer(e.target.value)}
+            placeholder="e.g. Coursera"
+            className="h-10 w-full rounded-xl border border-[color:var(--border)] bg-transparent px-3.5 text-sm text-ink focus-ring focus:border-primary/50"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-ink-soft">Related interest</label>
+          <input
+            value={interest}
+            onChange={(e) => setInterest(e.target.value)}
+            list="profile-interests"
+            placeholder="e.g. Design"
+            className="h-10 w-full rounded-xl border border-[color:var(--border)] bg-transparent px-3.5 text-sm text-ink focus-ring focus:border-primary/50"
+          />
+          <datalist id="profile-interests">
+            {interests.map((i) => (
+              <option key={i} value={i} />
+            ))}
+          </datalist>
+        </div>
+
+        <p className="text-xs text-ink-soft">Adding a certificate earns you a new badge.</p>
+
+        <div className="flex justify-end gap-2 border-t pt-4">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={submit} disabled={!canSave}>
+            Add &amp; earn badge
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Settings modal                                                     */
+/* ------------------------------------------------------------------ */
 
 function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const router = useRouter();
@@ -361,6 +780,10 @@ function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }
     </Modal>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/*  Edit profile modal                                                 */
+/* ------------------------------------------------------------------ */
 
 function EditProfileModal({
   open,
